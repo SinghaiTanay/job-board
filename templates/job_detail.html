@@ -30,7 +30,7 @@
     <hr class="divider">
     <h2 class="description-heading">About the role</h2>
     <p class="detail-description">{{ job.description }}</p>
-    {% if is_open %}
+    {% if is_open and job.job_posting_url and job.job_posting_url.lower().startswith(("https://", "http://")) %}
       <a class="button" href="{{ job.job_posting_url }}" target="_blank" rel="noopener noreferrer">Apply on company site</a>
     {% endif %}
   </article>

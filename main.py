@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 from datetime import date, datetime, time
 from pathlib import Path
 from typing import Annotated
@@ -9,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -17,11 +19,18 @@ from database import Base, engine, get_db
 from models import Jobs
 from schemas import JobCreate, JobListingsResponse, JobResponse, JobType
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    try:
+        yield
+    finally:
+        engine.dispose()
+
+
+app = FastAPI(lifespan=lifespan)
 logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
-
-Base.metadata.create_all(bind=engine)
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -87,7 +96,7 @@ def save_job(job: JobCreate, db: Session) -> Jobs:
         location=job.location,
         salary=job.salary,
         job_type=job.job_type,
-        job_posting_url=job.job_posting_url,
+        job_posting_url=str(job.job_posting_url),
         last_date=datetime.combine(job.last_date, time.min)
     )
     try:
@@ -98,6 +107,16 @@ def save_job(job: JobCreate, db: Session) -> Jobs:
         db.rollback()
         raise
     return db_job
+
+
+@app.get("/health", include_in_schema=False)
+def health():
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        return JSONResponse(status_code=503, content={"status": "unavailable"})
+    return {"status": "ok"}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -139,17 +158,27 @@ def job_detail_page(
     )
 
 
-@app.get("/jobs/new", response_class=HTMLResponse)
-def new_job_page(request: Request):
+def render_job_form(
+    request: Request,
+    form_values: dict,
+    field_errors: dict,
+    status_code: int = 200,
+):
     return templates.TemplateResponse(
         request=request,
         name="add_job.html",
         context={
             "job_types": [job_type.value for job_type in JobType],
-            "form_values": {},
-            "field_errors": {},
+            "form_values": form_values,
+            "field_errors": field_errors,
         },
+        status_code=status_code,
     )
+
+
+@app.get("/jobs/new", response_class=HTMLResponse)
+def new_job_page(request: Request):
+    return render_job_form(request, {}, {})
 
 
 @app.post("/jobs/new", response_class=HTMLResponse)
@@ -157,7 +186,8 @@ async def create_job_from_form(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
 ):
-    form_values = dict(await request.form())
+    async with request.form() as form:
+        form_values = dict(form)
     if not form_values.get("salary"):
         form_values["salary"] = None
 
@@ -169,16 +199,7 @@ async def create_job_from_form(
             for error in exc.errors()
             if error["loc"]
         }
-        return templates.TemplateResponse(
-            request=request,
-            name="add_job.html",
-            context={
-                "job_types": [job_type.value for job_type in JobType],
-                "form_values": form_values,
-                "field_errors": field_errors,
-            },
-            status_code=422,
-        )
+        return render_job_form(request, form_values, field_errors, status_code=422)
 
     save_job(job, db)
     return RedirectResponse(url="/?created=1", status_code=303)
