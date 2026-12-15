@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}{{ job.title }} | Jobboard{% endblock %}
+
+{% block content %}
+  <p class="eyebrow"><a class="back-link" href="/">Browse all jobs</a></p>
+  <article class="detail-shell">
+    <div class="detail-heading">
+      <div>
+        <h1>{{ job.title }}</h1>
+        <p class="company detail-company">{{ job.company }}</p>
+      </div>
+      {% if is_open %}
+        <span class="status status-open">Open</span>
+      {% else %}
+        <span class="status status-closed">Closed</span>
+      {% endif %}
+    </div>
+    <div class="tags detail-tags">
+      <span class="tag">{{ job.location }}</span>
+      <span class="tag">{{ job.job_type }}</span>
+      {% if job.salary is not none %}
+        <span class="tag">{{ "{:,.2f}".format(job.salary) }}</span>
+      {% endif %}
+    </div>
+    <p class="detail-deadline">
+      {% if is_open %}Apply by{% else %}Applications closed{% endif %}
+      {{ job.last_date.strftime("%B %d, %Y") }}
+    </p>
+    <hr class="divider">
+    <h2 class="description-heading">About the role</h2>
+    <p class="detail-description">{{ job.description }}</p>
+    {% if is_open %}
+      <a class="button" href="{{ job.job_posting_url }}" target="_blank" rel="noopener noreferrer">Apply on company site</a>
+    {% endif %}
+  </article>
+{% endblock %}

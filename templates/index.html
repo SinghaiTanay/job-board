@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Browse jobs | Jobboard{% endblock %}
+
+{% block content %}
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Opportunities, updated</p>
+      <h1>Find work that<br>moves you forward.</h1>
+      <p class="subtitle">Explore current openings and see application deadlines at a glance.</p>
+    </div>
+    <a class="button" href="/jobs/new">Post an opening</a>
+  </section>
+
+  {% if created %}
+    <p class="notice" role="status">Your job opening has been posted successfully.</p>
+  {% endif %}
+
+  <section class="section" aria-labelledby="open-heading">
+    <div class="section-heading">
+      <h2 id="open-heading">Open for applications</h2>
+      <span class="count">{{ open_jobs|length }} openings</span>
+    </div>
+    {% if open_jobs %}
+      <div class="job-grid">
+        {% for job in open_jobs %}
+          <article class="job-card">
+            <div>
+              <h3><a class="job-title-link" href="/jobs/{{ job.id }}">{{ job.title }}</a></h3>
+              <p class="company">{{ job.company }}</p>
+              <div class="tags">
+                <span class="tag">{{ job.location }}</span>
+                <span class="tag">{{ job.job_type }}</span>
+              </div>
+              <p class="description">{{ job.description }}</p>
+            </div>
+            <div class="job-footer">
+              <div>
+                <div class="deadline">Apply by {{ job.last_date.strftime("%b %d, %Y") }}</div>
+                {% if job.salary is not none %}
+                  <div class="salary">{{ "{:,.2f}".format(job.salary) }}</div>
+                {% endif %}
+              </div>
+              <a class="apply-link" href="/jobs/{{ job.id }}">View details</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty">There are no open jobs right now. Check back soon or post an opening.</p>
+    {% endif %}
+  </section>
+
+  <section class="section" aria-labelledby="ended-heading">
+    <div class="section-heading">
+      <h2 id="ended-heading">Applications closed</h2>
+      <span class="count">{{ ended_jobs|length }} openings</span>
+    </div>
+    {% if ended_jobs %}
+      <div class="job-grid">
+        {% for job in ended_jobs %}
+          <article class="job-card">
+            <div>
+              <h3><a class="job-title-link" href="/jobs/{{ job.id }}">{{ job.title }}</a></h3>
+              <p class="company">{{ job.company }}</p>
+              <div class="tags">
+                <span class="tag">{{ job.location }}</span>
+                <span class="tag">{{ job.job_type }}</span>
+              </div>
+              <p class="description">{{ job.description }}</p>
+            </div>
+            <div class="job-footer">
+              <span class="deadline">Closed {{ job.last_date.strftime("%b %d, %Y") }}</span>
+              {% if job.salary is not none %}
+                <span class="salary">{{ "{:,.2f}".format(job.salary) }}</span>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty">No closed openings to show.</p>
+    {% endif %}
+  </section>
+{% endblock %}
